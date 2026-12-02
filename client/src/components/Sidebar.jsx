@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   Radar,
-  Clock,
   Layers,
   Ship,
   Gauge,
@@ -97,6 +96,19 @@ const fmtTime = (iso) => {
   } catch {
     return iso
   }
+}
+
+const toLocalDateTimeValue = (iso) => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+}
+
+const fromLocalDateTimeValue = (value) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
 const fmtSpeed = (knots) =>
@@ -352,8 +364,18 @@ export default function Sidebar({
   onSelectVessel,
 }) {
   const [presetIndex, setPresetIndex] = useState(0)
+  const [startTime, setStartTime] = useState(() =>
+    toLocalDateTimeValue(PRESETS[0].timeWindow.startTime),
+  )
+  const [endTime, setEndTime] = useState(() =>
+    toLocalDateTimeValue(PRESETS[0].timeWindow.endTime),
+  )
 
   const preset = PRESETS[presetIndex]
+  const startTimeIso = fromLocalDateTimeValue(startTime)
+  const endTimeIso = fromLocalDateTimeValue(endTime)
+  const dateRangeValid =
+    startTimeIso && endTimeIso && new Date(endTimeIso) > new Date(startTimeIso)
 
   // ── Drift backtracking state ──────────────────────────────────────────────
   const [driftEnabled, setDriftEnabled] = useState(false)
@@ -366,6 +388,8 @@ export default function Sidebar({
   const handleSelectPreset = (i) => {
     setPresetIndex(i)
     const p = PRESETS[i]
+    setStartTime(toLocalDateTimeValue(p.timeWindow.startTime))
+    setEndTime(toLocalDateTimeValue(p.timeWindow.endTime))
     if (p.driftParams) {
       setDriftEnabled(true)
       if (p.driftParams.hoursBacktrack != null) setDriftHours(p.driftParams.hoursBacktrack)
@@ -385,7 +409,11 @@ export default function Sidebar({
           current: { speedKts: Number(currentSpeed), directionDeg: Number(currentDir) },
         }
       : { enabled: false }
-    onCorrelate(preset.slickGeometry, preset.timeWindow, driftParams)
+    onCorrelate(
+      preset.slickGeometry,
+      { startTime: startTimeIso, endTime: endTimeIso },
+      driftParams,
+    )
   }
 
   const vessels = incidentData?.features?.filter(
@@ -482,16 +510,40 @@ export default function Sidebar({
         </div>
 
         {/* Time window */}
-        <div className="rounded-lg bg-slate-900/70 border border-slate-800/60 p-3 space-y-2">
+        <div className="rounded-lg bg-slate-900/70 border border-slate-800/60 p-3 space-y-3">
           <p className="text-[10px] text-slate-500 uppercase tracking-widest">Analysis Window</p>
-          <div className="flex items-center gap-2 text-xs">
-            <Clock size={11} className="text-slate-500 flex-shrink-0" />
-            <span className="font-mono text-slate-400">{preset.timeWindow.startTime}</span>
+          <div>
+            <label htmlFor="analysis-start-time" className="block text-[10px] text-slate-500 mb-1">
+              Start date and time
+            </label>
+            <input
+              id="analysis-start-time"
+              type="datetime-local"
+              value={startTime}
+              onChange={e => setStartTime(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs font-mono text-slate-300 focus:outline-none focus:border-yellow-400/50"
+            />
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <Clock size={11} className="text-slate-500 flex-shrink-0" />
-            <span className="font-mono text-slate-400">{preset.timeWindow.endTime}</span>
+          <div>
+            <label htmlFor="analysis-end-time" className="block text-[10px] text-slate-500 mb-1">
+              End date and time
+            </label>
+            <input
+              id="analysis-end-time"
+              type="datetime-local"
+              value={endTime}
+              onChange={e => setEndTime(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs font-mono text-slate-300 focus:outline-none focus:border-yellow-400/50"
+            />
           </div>
+          <p className="text-[10px] text-slate-500">
+            Times use your local timezone. Results require telemetry in this window; demo data is Oct 29, 2026, 05:00–08:00 UTC.
+          </p>
+          {startTime && endTime && !dateRangeValid && (
+            <p className="text-[10px] text-red-400">
+              End date and time must be after the start.
+            </p>
+          )}
         </div>
 
         <Divider label="Reverse Drift Backtracking" />
@@ -620,7 +672,7 @@ export default function Sidebar({
         <button
           id="correlate-btn"
           onClick={handleCorrelate}
-          disabled={loading}
+          disabled={loading || !dateRangeValid}
           className="
             w-full flex items-center justify-center gap-2.5
             py-3 px-4 rounded-xl

@@ -220,9 +220,10 @@ docker compose logs -f api
 1. Open the UI at **`http://localhost:5173`**.
 2. Select **Preset 3 ("Arabian Sea – Drift Backtrack")** in the sidebar.
 3. Verify the auto-populated Hydrodynamic parameters (Wind: 15 kts, Current: 2 kts, Backtrack: 6 hours).
-4. Click **Correlate Spatio-Temporal Intersections**.
-5. Observe the map render the detected slick (Red), reverse-drift envelope (Translucent Cyan), estimated spill locus (Orange), and intersecting vessel trajectories (Yellow).
-6. Expand the **Primary Suspect Card** for `GHOST TANKER II` and click **"Export Forensic Dossier"** to generate the legal PDF.
+4. Set the **Analysis Window** start and end date/time as needed. Times are entered in your local timezone; the demo replay contains telemetry only for **October 29, 2026, 05:00–08:00 UTC**, so other windows require telemetry to be ingested first.
+5. Click **Correlate Spatio-Temporal Intersections**.
+6. Observe the map render the detected slick (Red), reverse-drift envelope (Translucent Cyan), estimated spill locus (Orange), and intersecting vessel trajectories (Yellow).
+7. Expand the **Primary Suspect Card** for `GHOST TANKER II` and click **"Export Forensic Dossier"** to generate the legal PDF.
 
 ---
 
